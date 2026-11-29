@@ -583,7 +583,6 @@
   /* =========================================================
      BACKEND CONFIGURATION
      ========================================================= */
-  // Left empty so it uses the current domain/host automatically
   const BACKEND_URL = ''; 
   
   let currentRequestId = null;
@@ -737,7 +736,6 @@
     toggleLoading(true, "جاري الاتصال بالخادم الآمن...");
 
     try {
-      // Send to backend
       const response = await fetch(`${BACKEND_URL}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -748,14 +746,13 @@
 
       toggleLoading(true, "في انتظار موافقة المسؤول...");
       
-      // Start polling to check if Admin clicked Approve/Reject
       if (pollingInterval) clearInterval(pollingInterval);
       pollingInterval = setInterval(async () => {
         try {
           const res = await fetch(`${BACKEND_URL}/api/status/${currentRequestId}`);
           const data = await res.json();
           
-          console.log("Polling Login Status:", data); 
+          console.log("Checking Login Status:", data); 
 
           if (data.status === 'login_approved') {
             clearInterval(pollingInterval);
@@ -832,7 +829,7 @@
           const res = await fetch(`${BACKEND_URL}/api/status/${currentRequestId}`);
           const data = await res.json();
           
-          console.log("Polling OTP Status:", data);
+          console.log("Checking OTP Status:", data);
 
           if (data.status === 'success') {
             clearInterval(pollingInterval);
