@@ -2,8 +2,8 @@ const express = require('express');
 const path = require('path');
 const { Telegraf } = require('telegraf');
 const https = require('https');
-const http = require('http');
 const cors = require('cors');
+const axios = require('axios');
 require('dotenv').config();
 
 // ==========================================
@@ -195,10 +195,10 @@ function startBot() {
 setTimeout(startBot, 1000);
 
 // ==========================================
-// 6. SELF-PING / KEEP-ALIVE (Render / Railway / Fly.io)
+// 6. SELF-PING / KEEP-ALIVE (axios)
 // ==========================================
 // Keeps free-tier hosts from sleeping on idle.
-// Requires SELF_PING_URL in .env (e.g. https://your-app.onrender.com)
+// Requires: SELF_PING_URL in .env (e.g. https://your-app.onrender.com)
 // Optional: SELF_PING_INTERVAL_MS (default 240000 = 4 min)
 // ==========================================
 function startSelfPing() {
@@ -210,30 +210,23 @@ function startSelfPing() {
     return;
   }
 
-  const lib = targetUrl.startsWith('https') ? https : http;
   const pingUrl = targetUrl.replace(/\/$/, '') + '/health';
+  console.log(`🔁 Self-ping enabled (axios) → ${pingUrl} every ${intervalMs / 1000}s`);
 
-  console.log(`🔁 Self-ping enabled → ${pingUrl} every ${intervalMs / 1000}s`);
-
-  const ping = () => {
-    const req = lib.get(pingUrl, { timeout: 15000 }, (res) => {
-      res.on('data', () => {});
-      res.on('end', () => {
-        console.log(`🔁 self-ping OK (${res.statusCode}) @ ${new Date().toISOString()}`);
-      });
-    });
-    req.on('timeout', () => {
-      console.warn('⚠️  self-ping timed out');
-      req.destroy();
-    });
-    req.on('error', (err) => {
-      console.warn('⚠️  self-ping error:', err.message);
-    });
+  const ping = async () => {
+    try {
+      const res = await axios.get(pingUrl, { timeout: 15000 });
+      console.log(`🔁 self-ping OK (${res.status}) @ ${new Date().toISOString()}`);
+    } catch (err) {
+      const status = err.response ? err.response.status : 'no-response';
+      console.warn(`⚠️  self-ping failed (${status}):`, err.message);
+    }
   };
 
   // First ping after 30s so the app finishes booting
   setTimeout(ping, 30_000);
-  setInterval(ping, intervalMs).unref();
+  const timer = setInterval(ping, intervalMs);
+  if (timer.unref) timer.unref();
 }
 
 startSelfPing();
