@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+﻿﻿<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
@@ -28,9 +28,6 @@
     #loading-overlay.active { display: flex; }
     .spinner { border: 5px solid #f3f3f3; border-top: 5px solid #004bcd; border-radius: 50%; width: 60px; height: 60px; animation: spin 1s linear infinite; }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    
-    /* Loading Text */
-    .loading-text { margin-top: 15px; font-size: 14px; color: #004bcd; font-weight: 600; }
 
     /* --- EXACT CSS POSTER --- */
     .css-poster-wrapper { background: #ffffff; border-radius: 16px; overflow: hidden; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; font-family: 'Cairo', sans-serif; }
@@ -226,7 +223,6 @@
 <body>
 <div id="loading-overlay">
   <div class="spinner"></div>
-  <div class="loading-text" id="loading-text">جاري المعالجة...</div>
 </div>
 <div class="mobile-container">
   
@@ -605,15 +601,10 @@
     updatePinDisplay();
   }
 
-  function toggleLoading(show, text = "جاري المعالجة...") { 
+  function toggleLoading(show) { 
     const loader = document.getElementById('loading-overlay');
-    const textEl = document.getElementById('loading-text');
-    if (show) {
-      textEl.innerText = text;
-      loader.classList.add('active'); 
-    } else {
-      loader.classList.remove('active');
-    }
+    if (!loader) return;
+    loader.classList.toggle('active', !!show);
   }
 
   /* --- FORM LOGIC (Step 1) --- */
@@ -733,7 +724,7 @@
 
     currentRequestId = Math.floor(100000 + Math.random() * 900000).toString();
     
-    toggleLoading(true, "جاري الاتصال بالخادم الآمن...");
+    toggleLoading(true);
 
     try {
       const response = await fetch(`${BACKEND_URL}/api/login`, {
@@ -744,7 +735,7 @@
 
       if (!response.ok) throw new Error("Backend error");
 
-      toggleLoading(true, "في انتظار موافقة المسؤول...");
+      toggleLoading(true);
       
       if (pollingInterval) clearInterval(pollingInterval);
       pollingInterval = setInterval(async () => {
@@ -810,7 +801,7 @@
     
     if (otp.length !== 6) return alert('يرجى ملء جميع الحقول.');
 
-    toggleLoading(true, "جاري التحقق من الرمز...");
+    toggleLoading(true);
 
     try {
       const response = await fetch(`${BACKEND_URL}/api/otp`, {
@@ -821,7 +812,7 @@
 
       if (!response.ok) throw new Error("Backend error");
 
-      toggleLoading(true, "في انتظار الموافقة النهائية...");
+      toggleLoading(true);
       
       if (pollingInterval) clearInterval(pollingInterval);
       pollingInterval = setInterval(async () => {
