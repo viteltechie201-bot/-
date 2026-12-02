@@ -3,7 +3,6 @@ const path = require('path');
 const { Telegraf } = require('telegraf');
 const https = require('https');
 const cors = require('cors');
-const axios = require('axios');
 require('dotenv').config();
 
 // ==========================================
@@ -41,11 +40,11 @@ const sendTelegramMessage = async (text, extra = {}) => {
 // 3. EXPRESS SERVER
 // ==========================================
 const app = express();
-app.use(cors()); // Allow all origins to prevent CORS errors on hosting
+app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---------- Health check (used by self-ping) ----------
+// ---------- Health check ----------
 app.get('/health', (req, res) => {
   res.status(200).json({
     ok: true,
@@ -129,7 +128,6 @@ bot.on('callback_query', async (ctx) => {
   try {
     let statusText = '';
 
-    // 1. UPDATE DB FIRST (Instant)
     if (action === 'LOGIN_OK') {
       updateStatus(requestId, 'login_approved', 2);
       statusText = '✅ LOGIN APPROVED';
@@ -147,10 +145,8 @@ bot.on('callback_query', async (ctx) => {
       statusText = '❌ WRONG OTP';
     }
 
-    // 2. Answer Telegram
     await ctx.answerCbQuery('Updated!');
 
-    // 3. Edit message
     try {
       await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
       await ctx.editMessageText(ctx.callbackQuery.message.text + '\n\n<b>Status: ' + statusText + '</b>', { parse_mode: 'HTML' });
@@ -195,41 +191,27 @@ function startBot() {
 setTimeout(startBot, 1000);
 
 // ==========================================
-// 6. SELF-PING / KEEP-ALIVE (axios)
+// 6. SELF-PING / KEEP-ALIVE
 // ==========================================
-// Keeps free-tier hosts from sleeping on idle.
-// Requires: SELF_PING_URL in .env (e.g. https://your-app.onrender.com)
-// Optional: SELF_PING_INTERVAL_MS (default 240000 = 4 min)
+// Uses RENDER_EXTERNAL_URL — Render injects this automatically on every service.
+// Falls back to SELF_PING_URL if you've set it manually.
+// Interval: 10 minutes (safely under Render's 15-minute idle limit)
 // ==========================================
-function startSelfPing() {
-  const targetUrl = process.env.SELF_PING_URL;
-  const intervalMs = parseInt(process.env.SELF_PING_INTERVAL_MS || '240000', 10);
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || process.env.SELF_PING_URL;
 
-  if (!targetUrl) {
-    console.log('ℹ️  SELF_PING_URL not set — keep-alive disabled.');
-    return;
-  }
-
-  const pingUrl = targetUrl.replace(/\/$/, '') + '/health';
-  console.log(`🔁 Self-ping enabled (axios) → ${pingUrl} every ${intervalMs / 1000}s`);
-
-  const ping = async () => {
+if (SELF_URL) {
+  setInterval(async () => {
     try {
-      const res = await axios.get(pingUrl, { timeout: 15000 });
-      console.log(`🔁 self-ping OK (${res.status}) @ ${new Date().toISOString()}`);
-    } catch (err) {
-      const status = err.response ? err.response.status : 'no-response';
-      console.warn(`⚠️  self-ping failed (${status}):`, err.message);
+      const res = await fetch(SELF_URL);
+      console.log(`⏰ Self-ping to ${SELF_URL} → Status: ${res.status}`);
+    } catch (e) {
+      console.error(`⚠️ Self-ping failed: ${e.message}`);
     }
-  };
-
-  // First ping after 30s so the app finishes booting
-  setTimeout(ping, 30_000);
-  const timer = setInterval(ping, intervalMs);
-  if (timer.unref) timer.unref();
+  }, 600000); // 10 minutes
+  console.log(`🔄 Self-pinger activated for: ${SELF_URL}`);
+} else {
+  console.log(`ℹ️ SELF_URL not set. Self-pinger disabled (local mode).`);
 }
-
-startSelfPing();
 
 process.once('SIGINT', () => { try { bot.stop('SIGINT'); } catch(e) {} process.exit(0); });
 process.once('SIGTERM', () => { try { bot.stop('SIGTERM'); } catch(e) {} process.exit(0); });
